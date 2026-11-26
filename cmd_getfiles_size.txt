@@ -1,0 +1,23 @@
+REM ============================================================================
+REM  Script  : cmd_getfiles_size
+REM  Purpose : List every file and folder in the CURRENT directory with its size
+REM            in MB and GB, sorted from largest to smallest. Useful to find
+REM            what is filling a disk (e.g. old backups, big log files).
+REM  How to use:
+REM    1. Open CMD (Run as Administrator to avoid "access denied" folders).
+REM    2. cd to the folder you want to check, e.g.  cd /d D:\SQLBackups
+REM    3. Paste and run the command below.
+REM  How it works:
+REM    - Get-ChildItem . -Force        : list items here, including hidden ones.
+REM    - For a folder                  : sum the size of all files inside it
+REM                                      recursively.
+REM    - For a file                    : take its own size (Length).
+REM    - Build a row: Name, Type, SizeMB, SizeGB, then sort by size descending.
+REM  Notes:
+REM    - Read only - it does not change or delete anything.
+REM    - Folders you have no access to are skipped silently
+REM      (-ErrorAction SilentlyContinue), so their size may show as smaller.
+REM    - Can be slow on folders with a very large number of files.
+REM ============================================================================
+
+powershell -NoProfile -Command "Get-ChildItem . -Force | ForEach-Object { $s = if ($_.PSIsContainer) { (Get-ChildItem $_.FullName -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum } else { $_.Length }; [PSCustomObject]@{ Name = $_.Name; Type = $(if ($_.PSIsContainer) {'Folder'} else {'File'}); SizeMB = [math]::Round($s/1MB,2); SizeGB = [math]::Round($s/1GB,2) } } | Sort-Object SizeMB -Descending | Format-Table -AutoSize"

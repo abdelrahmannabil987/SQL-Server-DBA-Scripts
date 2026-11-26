@@ -1,0 +1,24 @@
+/*******************************************************************************
+ Script      : CheckDriveSize
+ Purpose     : Show total size, free space and free percentage of every disk
+               volume that holds at least one SQL Server database file
+               (data or log).
+ Scope       : Server level (read only - safe to run at any time).
+ Requirements: VIEW SERVER STATE permission.
+ Output      : One row per drive/mount point:
+               Drive | Total_GB | Free_GB | Free_Percent
+ Notes       :
+   - Only volumes used by database files are listed. A drive with no
+     .mdf/.ndf/.ldf files on it will NOT appear.
+   - DISTINCT is needed because many files share the same volume.
+   - 1073741824 = 1024 * 1024 * 1024 (bytes in one GB).
+*******************************************************************************/
+
+SELECT DISTINCT
+    vs.volume_mount_point AS Drive,                                                  -- e.g. C:\, D:\
+    CAST(vs.total_bytes/1073741824.0 AS DECIMAL(10,1)) AS Total_GB,                  -- volume size in GB
+    CAST(vs.available_bytes/1073741824.0 AS DECIMAL(10,1)) AS Free_GB,               -- free space in GB
+    CAST(vs.available_bytes*100.0/vs.total_bytes AS DECIMAL(5,1)) AS Free_Percent    -- free space as %
+FROM sys.master_files mf                                                 -- every file of every database
+CROSS APPLY sys.dm_os_volume_stats(mf.database_id, mf.file_id) vs        -- volume info for each file
+ORDER BY Drive;
